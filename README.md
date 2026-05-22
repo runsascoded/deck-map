@@ -38,12 +38,13 @@ pnpm add @rdub/deck-map
 
 Two-finger vertical-drag → pitch gesture for deck.gl on touch devices, working
 around [deck.gl#4853] (pinch beats two-finger-pan). Operates on a controlled
-`viewState`.
+`viewState`. Takes a plain `(next) => void` setter — so it works with React
+`useState` *and* with non-updater setters like [use-prms]' `useUrlState`.
 
 ```tsx
 import { useTouchPitch } from '@rdub/deck-map'
 
-const isPitchingRef = useTouchPitch({ setViewState, maxPitch: 85 })
+const isPitchingRef = useTouchPitch({ viewState, setViewState, maxPitch: 85 })
 
 <DeckGL
   viewState={viewState}

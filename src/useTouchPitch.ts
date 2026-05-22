@@ -1,4 +1,4 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useRef } from 'react'
 
 /**
  * Two-finger pitch gesture for deck.gl on mobile.
@@ -19,43 +19,55 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
  *
  * Convention: drag up = increase pitch (tilt toward horizon / surface).
  *
+ * The hook takes the current `viewState` and a plain `(next) => void` setter
+ * — so it works both with React `useState` and with non-updater setters (e.g.
+ * `use-prms`' `useUrlState`). It tracks the in-flight pitch in a gesture-local
+ * accumulator, so rapid touch events never lose a delta to a stale render.
+ *
  * Usage:
  * ```tsx
- * const isPitchingRef = useTouchPitch({ setViewState, maxPitch: 85 })
+ * const isPitchingRef = useTouchPitch({ viewState, setViewState, maxPitch: 85 })
  *
  * <DeckGL
  *   viewState={viewState}
  *   onViewStateChange={({ viewState: vs }) => {
- *     if (isPitchingRef.current) return  // ignore deck.gl during pitch
+ *     if (isPitchingRef.current) return  // ignore deck.gl echoes during pitch
  *     setViewState(vs)
  *   }}
  *   controller={{ touchRotate: true }}
  * />
  * ```
  */
-export function useTouchPitch<V extends { pitch: number }>({
+export function useTouchPitch<V extends { pitch?: number }>({
+  viewState,
   setViewState,
   maxPitch = 85,
   sensitivity = 0.3,
 }: {
-  /** React-style setState for the deck.gl viewState (controlled mode). */
-  setViewState: Dispatch<SetStateAction<V>>
+  /** Current controlled deck.gl viewState. */
+  viewState: V
+  /** Setter for the viewState — a plain `(next) => void`, no updater needed. */
+  setViewState: (next: V) => void
   /** Upper bound for pitch in degrees (default 85). */
   maxPitch?: number
   /** Degrees of pitch change per pixel of finger movement (default 0.3). */
   sensitivity?: number
 }) {
   const isPitchingRef = useRef(false)
-  // Refs for latest values so the effect never re-subscribes
+  // Refs for latest values so the effect never re-subscribes.
   const cfgRef = useRef({ maxPitch, sensitivity })
   cfgRef.current = { maxPitch, sensitivity }
-  const setterRef = useRef(setViewState)
-  setterRef.current = setViewState
+  const vsRef = useRef(viewState)
+  vsRef.current = viewState
+  const setRef = useRef(setViewState)
+  setRef.current = setViewState
 
   useEffect(() => {
     type State = 'idle' | 'pending' | 'pitching' | 'passthrough'
-    // Gesture state: start positions (sx/sy), last-frame positions (ly)
-    const g = { state: 'idle' as State, sx0: 0, sy0: 0, sx1: 0, sy1: 0, ly0: 0, ly1: 0 }
+    // Gesture state: start positions (sx/sy), last-frame positions (ly), and
+    // `pitch` — a gesture-local accumulator so rapid events never compute off
+    // a stale render.
+    const g = { state: 'idle' as State, sx0: 0, sy0: 0, sx1: 0, sy1: 0, ly0: 0, ly1: 0, pitch: 0 }
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
@@ -96,6 +108,7 @@ export function useTouchPitch<V extends { pitch: number }>({
         const sameDir = (dy0 > 0) === (dy1 > 0)
         if (sameDir && vert > Math.abs(avgDx) * 1.5 && spreadDelta < vert * 0.5 && Math.abs(rotDelta) < 0.2) {
           g.state = 'pitching'
+          g.pitch = vsRef.current.pitch ?? 0
           isPitchingRef.current = true
         } else {
           g.state = 'passthrough'
@@ -107,7 +120,8 @@ export function useTouchPitch<V extends { pitch: number }>({
       e.preventDefault()
       const { maxPitch: mp, sensitivity: s } = cfgRef.current
       const frameDy = ((y0 - g.ly0) + (y1 - g.ly1)) / 2
-      setterRef.current(v => ({ ...v, pitch: Math.max(0, Math.min(mp, v.pitch - frameDy * s)) } as V))
+      g.pitch = Math.max(0, Math.min(mp, g.pitch - frameDy * s))
+      setRef.current({ ...vsRef.current, pitch: g.pitch })
       g.ly0 = y0; g.ly1 = y1
     }
 
