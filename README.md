@@ -111,6 +111,8 @@ const focused = useFocusToZoom(map, frame, { free: cssFullscreen, hold: framing 
 
 `free`: the map takes every scroll anyway (in a CSS fullscreen, say): gestures on, without showing it focused.
 
+It attaches once `map` is set. react-map-gl's `onLoad` comes after the style loads, so a press before then doesn't focus the map: a test's first tap or click should wait for the map to load, or retry.
+
 #### `foldCredits`
 
 ```ts
@@ -119,6 +121,8 @@ foldCredits(map)  // returns `stop`; stops itself when the map is removed
 ```
 
 Folds the credits into their (i) 5 s (`afterMs`) after the map comes into view, or at the first move or click by someone, as [OSMF's attribution guidelines] allow. Only MapLibre's compact control folds: a map at most 640 px wide, or `compact: true`.
+
+Folded credits must stay reachable, so if the page hides the (i), `foldCredits` leaves them open and logs a console warning. MapLibre itself folds a compact control's credits on any drag, though, so a page that hides the (i) shouldn't make the control compact.
 
 #### `liveRegion`
 
@@ -157,7 +161,7 @@ pnpm demo        # the MapLibre pieces on a page, at http://localhost:4618 (`?ba
 pnpm e2e         # Playwright, in the system's Chrome; starts the demo, or uses one running
 ```
 
-The e2e tests (`e2e/`, also in CI) swipe on the demo at Pixel 7 size with CDP's `Input.dispatchTouchEvent`, and read the hint's opacity ~80 ms after the last move. Up swipes scroll the page with no hint (MapLibre alone shows it), a sideways one shows it, a second within 15 s doesn't, and none does once the map has been tapped. They also check the scroll wheel on a desktop, the credits folding, and a live region.
+The e2e tests (`e2e/`, also in CI) run in real Chrome (`channel: 'chrome'`). In Playwright's bundled headless Chromium, MapLibre's touch hint shows only now and then, with or without deck-map, so a "no hint" check there passes even on code that hints. They swipe on the demo at Pixel 7 size with CDP's `Input.dispatchTouchEvent`, and read the hint's opacity ~80 ms after the last move. Up swipes scroll the page with no hint (MapLibre alone shows it), a sideways one shows it, a second within 15 s doesn't, and none does once the map has been tapped. They also check the scroll wheel on a desktop, the credits folding, and a live region.
 
 [deck.gl]: https://deck.gl
 [MapLibre]: https://maplibre.org

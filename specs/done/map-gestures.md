@@ -65,7 +65,7 @@ MapLibre users that could adopt this: njt, hbt, crashes, ctbk (HCCS), plus jc-ta
   - njt and hbt pin a deck-map dist by SHA and delete their copies, with behavior unchanged.
   - Message njt's session (`njt`) with the SHA when a dist is out.
 
-## Implementation (deck-map `0.0.3`, `0.0.4`)
+## Implementation (deck-map `0.0.3` to `0.0.5`)
 
 **Status:** done here; adoption in njt and hbt is up to their sessions.
 
@@ -83,6 +83,9 @@ Modules in `src/`, all exported from the package root:
   - Going quiet now reads the current opacity, pins it with `transition: none` and flushes styles, then fades to 0 from there.
   - The touch check caught it: a second sideways swipe 0.5 s after the first read opacity 0.97.
 - **Bug fixed in `foldCredits`: a stale timer.** In njt, a click before the control went compact started a retry timer beside the 5 s one. The untracked 5 s timer then fired after `stop()` and kept retrying, folding the credits again whenever the (i) reopened them. Now every `fold()` clears the pending timer first, and it ends once the control is compact (`.maplibregl-compact`), folded or not.
+- **`foldCredits` won't fold credits whose (i) is hidden (`0.0.5`).** hbt raised this: its `App.scss` hides `.maplibregl-ctrl-attrib-button`, so folded credits could never be shown again, against OSM's terms.
+  - Once the control is compact, `foldCredits` checks the button with `checkVisibility` (falling back to computed `display`). If the button is hidden, it leaves the credits open and logs a console warning.
+  - MapLibre still folds a compact control's credits on a drag itself, so the README says a page that hides the (i) shouldn't use a compact control.
 - **`liveRegion` uses one element, not four bands.** The demo showed light seams where the bands met, because semi-transparent boxes at fractional positions don't always snap to the same device pixel. Now one mask (`inset: 0`, `touch-action: pan-y`) has an even-odd `clip-path: path(...)` hole. Clip paths limit hit-testing as well as painting, so touches and wheel turns inside the hole reach the map.
   - The mask is a child of the map's container and a sibling of `.maplibregl-canvas-container`, where MapLibre listens, at `z-index: 1`: over the canvas, under the controls.
 - **A touch's hint lasts until the finger lifts (`0.0.4`), not until 400 ms pass with nothing blocked.**

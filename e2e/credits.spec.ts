@@ -26,3 +26,14 @@ test('a tap on the map folds the credits at once', async ({ demo }) => {
   await demo.tap(cx, cy)
   expect((await demo.state()).credits).toBe('folded')
 })
+
+test("with the (i) hidden by the page, the credits stay open, with a warning", async ({ demo }) => {
+  const warnings: string[] = []
+  demo.page.on('console', m => { if (m.type() === 'warning') warnings.push(m.text()) })
+  await demo.open('?blank')
+  await demo.page.addStyleTag({ content: '.maplibregl-ctrl-attrib-button { display: none !important; }' })
+  const { cx, cy } = await demo.center()
+  await demo.tap(cx, cy)
+  expect((await demo.state()).credits).toBe('open')
+  expect(warnings).toEqual(["foldCredits: the credits' (i) button is hidden, so they stay open (folded, they couldn't be shown again)"])
+})
