@@ -18,6 +18,8 @@ const BLANK: StyleSpecification = {
 
 const frame = document.getElementById('frame')!
 if (below) frame.insertAdjacentHTML('beforebegin', '<div class="spacer"></div>')
+// Options replace MapLibre's defaults, its own credit included
+const MAPLIBRE = '<a href="https://maplibre.org/" target="_blank">MapLibre</a>'
 const map = new Map({
   container: 'map',
   style: blank ? BLANK : 'https://tiles.openfreemap.org/styles/positron',
@@ -27,7 +29,7 @@ const map = new Map({
   attributionControl: false,
   ...bare ? { cooperativeGestures: true } : focusToZoomOptions(),
 })
-map.addControl(new AttributionControl({ compact: true, customAttribution: 'Demo for @rdub/deck-map' }))
+map.addControl(new AttributionControl({ compact: true, customAttribution: [MAPLIBRE, 'Demo for @rdub/deck-map'] }))
 map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
 Object.assign(window, { map })
 

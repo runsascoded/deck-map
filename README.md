@@ -116,13 +116,16 @@ It attaches once `map` is set. react-map-gl's `onLoad` comes after the style loa
 #### `foldCredits`
 
 ```ts
-map.addControl(new AttributionControl({ compact: true }))
+const MAPLIBRE = '<a href="https://maplibre.org/" target="_blank">MapLibre</a>'
+map.addControl(new AttributionControl({ compact: true, customAttribution: MAPLIBRE }))
 foldCredits(map)  // returns `stop`; stops itself when the map is removed
 ```
 
 Folds the credits into their (i) 5 s (`afterMs`) after the map comes into view, or at the first move or click by someone, as [OSMF's attribution guidelines] allow. Only MapLibre's compact control folds: a map at most 640 px wide, or `compact: true`.
 
 Folded credits must stay reachable, so if the page hides the (i), `foldCredits` leaves them open and logs a console warning. MapLibre itself folds a compact control's credits on any drag, though, so a page that hides the (i) shouldn't make the control compact.
+
+Any options to MapLibre's attribution control (`new AttributionControl({ … })`, or `attributionControl={{ compact: false }}` in react-map-gl) replace its defaults, so its own "MapLibre" credit is gone unless restated in `customAttribution`, as above.
 
 #### `liveRegion`
 
