@@ -29,7 +29,8 @@ test('a tap on the map folds the credits at once', async ({ demo }) => {
 
 test("with the (i) hidden by the page, the credits stay open, with a warning", async ({ demo }) => {
   const warnings: string[] = []
-  demo.page.on('console', m => { if (m.type() === 'warning') warnings.push(m.text()) })
+  // Not Chrome's own GL driver notes (e.g. "GPU stall due to ReadPixels", with software GL in CI)
+  demo.page.on('console', m => { if (m.type() === 'warning' && !m.text().startsWith('[.WebGL-')) warnings.push(m.text()) })
   await demo.open('?blank')
   await demo.page.addStyleTag({ content: '.maplibregl-ctrl-attrib-button { display: none !important; }' })
   const { cx, cy } = await demo.center()
