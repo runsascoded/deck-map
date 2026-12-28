@@ -115,10 +115,217 @@ function cartoVectorStyleUrl(theme) {
   return `https://basemaps.cartocdn.com/gl/${slug}-gl-style/style.json`;
 }
 
+// src/focusToZoom.ts
+var { abs } = Math;
+var CLICK = "Click the map to zoom by scrolling";
+var TAP = "Tap the map to move it with one finger";
+function focusToZoomOptions({ desktop = CLICK, mac = desktop, mobile = TAP } = {}) {
+  return {
+    cooperativeGestures: true,
+    locale: {
+      "CooperativeGesturesHandler.WindowsHelpText": desktop,
+      "CooperativeGesturesHandler.MacHelpText": mac,
+      "CooperativeGesturesHandler.MobileHelpText": mobile
+    }
+  };
+}
+var FOCUS_TO_ZOOM = focusToZoomOptions();
+var meantForMap = (g) => g.kind === "wheel" || abs(g.dx) > 12 && abs(g.dx) > 1.5 * abs(g.dy);
+function hintPolicy({ quietMs = 15e3, gapMs = 400 } = {}) {
+  let hintingUntil = -Infinity;
+  let quietUntil = -Infinity;
+  return (g, now) => {
+    if (now < hintingUntil) {
+      hintingUntil = now + gapMs;
+      return true;
+    }
+    if (now < quietUntil || !meantForMap(g)) return false;
+    hintingUntil = now + gapMs;
+    quietUntil = now + quietMs;
+    return true;
+  };
+}
+var stored = {
+  get: (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set: (key, value) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+    }
+  }
+};
+function quietHint(map, quiet) {
+  const screen = map.getCanvasContainer().querySelector(".maplibregl-cooperative-gesture-screen");
+  if (!screen) return;
+  const { style } = screen;
+  if (quiet === (style.getPropertyValue("opacity") === "0")) return;
+  if (!quiet) {
+    style.removeProperty("opacity");
+    style.removeProperty("transition");
+    return;
+  }
+  const from = getComputedStyle(screen).opacity;
+  if (from !== "0") {
+    style.setProperty("transition", "none", "important");
+    style.setProperty("opacity", from, "important");
+    void getComputedStyle(screen).opacity;
+  }
+  style.setProperty("transition", "opacity .3s", "important");
+  style.setProperty("opacity", "0", "important");
+}
+function focusToZoom(map, root, onChange, { releasePx = 60, storageKey = "focusToZoom.used", ...timing } = {}) {
+  let focused = false;
+  let held = false;
+  let scrollY = 0;
+  let used = storageKey !== null && stored.get(storageKey) === "1";
+  const set = (next) => {
+    if (next) {
+      scrollY = window.scrollY;
+      if (!used && storageKey !== null) stored.set(storageKey, "1");
+      used = true;
+    }
+    if (next === focused) return;
+    focused = next;
+    if (focused) map.cooperativeGestures.disable();
+    else if (!document.fullscreenElement) map.cooperativeGestures.enable();
+    onChange(focused);
+  };
+  const onPress = (e) => {
+    if (!held) set(root.contains(e.target));
+  };
+  const onScroll = () => {
+    if (focused && !held && !document.fullscreenElement && abs(window.scrollY - scrollY) > releasePx) set(false);
+  };
+  const hint = hintPolicy(timing);
+  let start = null;
+  const onTouch = (e) => {
+    const [t] = e.touches;
+    start = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null;
+  };
+  const onBlocked = ({ gestureType, originalEvent }) => {
+    const t = "touches" in originalEvent ? originalEvent.touches[0] : void 0;
+    const g = gestureType === "wheel_zoom" ? { kind: "wheel" } : { kind: "touch", dx: t && start ? t.clientX - start.x : 0, dy: t && start ? t.clientY - start.y : 0 };
+    quietHint(map, used || !hint(g, performance.now()));
+  };
+  map.on("cooperativegestureprevented", onBlocked);
+  document.addEventListener("mousedown", onPress, true);
+  root.addEventListener("touchstart", onTouch, { capture: true, passive: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
+  const stop = () => {
+    map.off("cooperativegestureprevented", onBlocked);
+    map.off("remove", stop);
+    document.removeEventListener("mousedown", onPress, true);
+    root.removeEventListener("touchstart", onTouch, true);
+    window.removeEventListener("scroll", onScroll);
+  };
+  map.once("remove", stop);
+  return {
+    stop,
+    hold: (on) => {
+      held = on;
+      if (on) set(true);
+      else scrollY = window.scrollY;
+    }
+  };
+}
+function useFocusToZoom(map, root, { free = false, hold = false, quietMs, gapMs, releasePx, storageKey } = {}) {
+  const [focused, setFocused] = react.useState(false);
+  const [ctl, setCtl] = react.useState(null);
+  react.useEffect(() => {
+    const el = root.current;
+    if (!map || !el) return;
+    const f = focusToZoom(map, el, setFocused, { quietMs, gapMs, releasePx, storageKey });
+    setCtl(f);
+    return () => {
+      f.stop();
+      setCtl(null);
+    };
+  }, [map, root, quietMs, gapMs, releasePx, storageKey]);
+  react.useEffect(() => {
+    ctl?.hold(hold);
+  }, [ctl, hold]);
+  react.useEffect(() => {
+    if (!map) return;
+    if (free || focused) map.cooperativeGestures.disable();
+    else if (!document.fullscreenElement) map.cooperativeGestures.enable();
+  }, [map, free, focused]);
+  return focused;
+}
+
+// src/foldCredits.ts
+function foldCredits(map, { afterMs = 5e3 } = {}) {
+  let timer;
+  const fold = () => {
+    clearTimeout(timer);
+    const credits = map.getContainer().querySelector(".maplibregl-ctrl-attrib.maplibregl-compact");
+    if (!credits) {
+      timer = setTimeout(fold, 1e3);
+      return;
+    }
+    credits.classList.remove("maplibregl-compact-show");
+    stop();
+  };
+  const seen = new IntersectionObserver(([entry]) => {
+    if (entry?.isIntersecting && timer === void 0) timer = setTimeout(fold, afterMs);
+  });
+  seen.observe(map.getContainer());
+  const onMove = (e) => {
+    if (e.originalEvent) fold();
+  };
+  map.on("movestart", onMove);
+  map.on("click", fold);
+  function stop() {
+    clearTimeout(timer);
+    seen.disconnect();
+    map.off("movestart", onMove);
+    map.off("click", fold);
+    map.off("remove", stop);
+  }
+  map.once("remove", stop);
+  return stop;
+}
+
+// src/liveRegion.ts
+function outside({ left, top, width, height }) {
+  const far = 1e5;
+  return `path(evenodd, "M${-far} ${-far}H${far}V${far}H${-far}Z M${left} ${top}h${width}v${height}h${-width}Z")`;
+}
+function liveRegion(map, rect, { className = "map-live-region-mask", background = "rgba(0, 0, 0, .6)" } = {}) {
+  const mask = document.createElement("div");
+  mask.className = className;
+  Object.assign(mask.style, { position: "absolute", inset: "0", zIndex: "1", touchAction: "pan-y", background });
+  map.getContainer().appendChild(mask);
+  const set = (rect2) => {
+    mask.style.clipPath = outside(rect2);
+  };
+  set(rect);
+  const stop = () => {
+    mask.remove();
+    map.off("remove", stop);
+  };
+  map.once("remove", stop);
+  return { set, stop };
+}
+
+exports.FOCUS_TO_ZOOM = FOCUS_TO_ZOOM;
 exports.STADIA_ATTRIBUTION = STADIA_ATTRIBUTION;
 exports.cartoVectorStyleUrl = cartoVectorStyleUrl;
+exports.focusToZoom = focusToZoom;
+exports.focusToZoomOptions = focusToZoomOptions;
+exports.foldCredits = foldCredits;
+exports.hintPolicy = hintPolicy;
+exports.liveRegion = liveRegion;
+exports.meantForMap = meantForMap;
+exports.outside = outside;
 exports.stadiaRasterStyle = stadiaRasterStyle;
 exports.stadiaTileUrl = stadiaTileUrl;
+exports.useFocusToZoom = useFocusToZoom;
 exports.useTouchPitch = useTouchPitch;
 //# sourceMappingURL=index.cjs.map
 //# sourceMappingURL=index.cjs.map
