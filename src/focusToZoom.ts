@@ -39,8 +39,11 @@ export function focusToZoomOptions({ desktop = CLICK, mac = desktop, mobile = TA
 /** `focusToZoomOptions()`, with the default wording: one object, so that it can be passed as props on every render */
 export const FOCUS_TO_ZOOM = focusToZoomOptions()
 
-/** A gesture the map blocked: a scroll wheel's, or a one-finger drag, `dx` and `dy` CSS px from where it started */
-export type Blocked = { kind: 'wheel' } | { kind: 'touch', dx: number, dy: number }
+/**
+ * A gesture the map blocked: a scroll wheel's, or a one-finger drag, `dx` and `dy` CSS px from where it started.
+ * `touch` tells touches apart (each `touchstart` gets a new one).
+ */
+export type Blocked = { kind: 'wheel' } | { kind: 'touch', touch: number, dx: number, dy: number }
 
 /**
  * Whether a blocked gesture is someone trying to move the map, rather than the page: a drag mostly sideways, which can't
@@ -52,25 +55,30 @@ export const meantForMap = (g: Blocked): boolean => g.kind === 'wheel' || (abs(g
 export type HintTiming = {
   /** After a hint, none for this long (default 15 s) */
   quietMs?: number
-  /** A hint lasts as long as its gesture: until no gesture has been blocked for this long (default 400 ms) */
+  /**
+   * A scroll wheel's hint lasts as long as its turning: until the wheel has been blocked for none of this long (default
+   * 400 ms). (A touch's lasts until the finger lifts.)
+   */
   gapMs?: number
 }
 
 /**
  * Decides, gesture by gesture, whether MapLibre's hint shows: for a gesture `meantForMap`, then not for `quietMs`. Once
- * shown, it stays for the rest of that gesture.
+ * shown, it stays for the rest of that gesture: the same touch, even one paused or turned, or wheel turns less than
+ * `gapMs` apart.
  * @returns Whether to show the hint for a blocked gesture at `now` (ms)
  */
 export function hintPolicy({ quietMs = 15_000, gapMs = 400 }: HintTiming = {}): (g: Blocked, now: number) => boolean {
-  let hintingUntil = -Infinity
+  /** The touch hinted for, or a wheel's hint's end */
+  let hinting: { touch: number } | { until: number } | null = null
   let quietUntil = -Infinity
   return (g, now) => {
-    if (now < hintingUntil) {
-      hintingUntil = now + gapMs
+    if (hinting && ('touch' in hinting ? g.kind === 'touch' && g.touch === hinting.touch : g.kind === 'wheel' && now < hinting.until)) {
+      if (g.kind === 'wheel') hinting = { until: now + gapMs }
       return true
     }
     if (now < quietUntil || !meantForMap(g)) return false
-    hintingUntil = now + gapMs
+    hinting = g.kind === 'touch' ? { touch: g.touch } : { until: now + gapMs }
     quietUntil = now + quietMs
     return true
   }
@@ -167,16 +175,18 @@ export function focusToZoom(
   }
   // MapLibre fires this, then shows its hint
   const hint = hintPolicy(timing)
+  let touch = 0
   let start: { x: number, y: number } | null = null
   const onTouch = (e: TouchEvent) => {
     const [t] = e.touches
+    touch++
     start = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null
   }
   const onBlocked = ({ gestureType, originalEvent }: { gestureType: 'wheel_zoom' | 'touch_pan', originalEvent: Event }) => {
     const t = 'touches' in originalEvent ? (originalEvent as TouchEvent).touches[0] : undefined
     const g: Blocked = gestureType === 'wheel_zoom'
       ? { kind: 'wheel' }
-      : { kind: 'touch', dx: t && start ? t.clientX - start.x : 0, dy: t && start ? t.clientY - start.y : 0 }
+      : { kind: 'touch', touch, dx: t && start ? t.clientX - start.x : 0, dy: t && start ? t.clientY - start.y : 0 }
     quietHint(map, used || !hint(g, performance.now()))
   }
   map.on('cooperativegestureprevented', onBlocked)

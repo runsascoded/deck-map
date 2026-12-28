@@ -70,7 +70,7 @@ Scrolling (or a one-finger drag on a phone) passes over the map and moves the pa
 
 MapLibre shows its hint ("Tap the map to move it with one finger") on *every* gesture it blocks: on a phone, every page scroll that starts on the map. `focusToZoom` holds it back unless it can help:
 - **Only a drag that's mostly sideways shows it** (|dx| > 12 px and |dx| > 1.5·|dy|): a page can't scroll sideways, so that's someone trying to pan. A drag up or down, wherever it starts, is a page scroll.
-- **Once shown, it stays for the rest of that gesture**, until no gesture has been blocked for 400 ms;
+- **Once shown, it stays for the rest of that gesture**: until the finger lifts, or until the wheel has paused 400 ms;
 - **then it's quiet for 15 s;**
 - **and never again once the map has been clicked or tapped**, remembered in `localStorage`.
 - A scroll wheel's hint gets the same quiet time and the same stop.
@@ -153,11 +153,11 @@ pnpm install
 pnpm build       # tsup → dist/ (ESM + CJS + d.ts)
 pnpm test        # vitest
 pnpm typecheck   # tsc --noEmit
-pnpm demo        # the MapLibre pieces on a page, at http://localhost:4618 (`?bare`: MapLibre's own hint; `?region`: a live region)
-pnpm touch-check # with `pnpm demo` running: real touches at Pixel 7 size (system Chrome, via playwright-core)
+pnpm demo        # the MapLibre pieces on a page, at http://localhost:4618 (`?bare`: MapLibre's own hint; `?region`: a live region; `?below`: the map below the fold)
+pnpm e2e         # Playwright, in the system's Chrome; starts the demo, or uses one running
 ```
 
-`touch-check` swipes on the demo with CDP's `Input.dispatchTouchEvent` and reads the hint's opacity ~80 ms after the last move: up swipes scroll the page with no hint (MapLibre alone shows it), a sideways one shows it, a second within 15 s doesn't, and none does once the map has been tapped. It also checks the scroll wheel on a desktop, the credits folding, and a live region.
+The e2e tests (`e2e/`, also in CI) swipe on the demo at Pixel 7 size with CDP's `Input.dispatchTouchEvent`, and read the hint's opacity ~80 ms after the last move. Up swipes scroll the page with no hint (MapLibre alone shows it), a sideways one shows it, a second within 15 s doesn't, and none does once the map has been tapped. They also check the scroll wheel on a desktop, the credits folding, and a live region.
 
 [deck.gl]: https://deck.gl
 [MapLibre]: https://maplibre.org

@@ -7,6 +7,8 @@ const params = new URLSearchParams(location.search)
 const blank = params.has('blank')
 /** MapLibre's cooperative gestures alone, hinting on every blocked gesture: what `focusToZoom` improves on */
 const bare = params.has('bare')
+/** The map starts below the fold, to see the credits wait until it's in view */
+const below = params.has('below')
 
 const BLANK: StyleSpecification = {
   version: 8,
@@ -15,6 +17,7 @@ const BLANK: StyleSpecification = {
 }
 
 const frame = document.getElementById('frame')!
+if (below) frame.insertAdjacentHTML('beforebegin', '<div class="spacer"></div>')
 const map = new Map({
   container: 'map',
   style: blank ? BLANK : 'https://tiles.openfreemap.org/styles/positron',

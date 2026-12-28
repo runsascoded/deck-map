@@ -65,7 +65,7 @@ MapLibre users that could adopt this: njt, hbt, crashes, ctbk (HCCS), plus jc-ta
   - njt and hbt pin a deck-map dist by SHA and delete their copies, with behavior unchanged.
   - Message njt's session (`njt`) with the SHA when a dist is out.
 
-## Implementation (deck-map `0.0.3`)
+## Implementation (deck-map `0.0.3`, `0.0.4`)
 
 **Status:** done here; adoption in njt and hbt is up to their sessions.
 
@@ -85,11 +85,20 @@ Modules in `src/`, all exported from the package root:
 - **Bug fixed in `foldCredits`: a stale timer.** In njt, a click before the control went compact started a retry timer beside the 5 s one. The untracked 5 s timer then fired after `stop()` and kept retrying, folding the credits again whenever the (i) reopened them. Now every `fold()` clears the pending timer first, and it ends once the control is compact (`.maplibregl-compact`), folded or not.
 - **`liveRegion` uses one element, not four bands.** The demo showed light seams where the bands met, because semi-transparent boxes at fractional positions don't always snap to the same device pixel. Now one mask (`inset: 0`, `touch-action: pan-y`) has an even-odd `clip-path: path(...)` hole. Clip paths limit hit-testing as well as painting, so touches and wheel turns inside the hole reach the map.
   - The mask is a child of the map's container and a sibling of `.maplibregl-canvas-container`, where MapLibre listens, at `z-index: 1`: over the canvas, under the controls.
-- **The touch check needs no Playwright browser.** Like njt's `tmp/swipe-check.mjs`, it uses `playwright-core` with `channel: 'chrome'`.
+- **A touch's hint lasts until the finger lifts (`0.0.4`), not until 400 ms pass with nothing blocked.**
+  - The e2e tests found this under parallel load: CDP's touch moves reached the page up to 530 ms apart, so the gap rule ended the hint partway through one drag.
+  - A real finger pausing mid-drag hit the same thing: its next move hid the hint, then nothing showed for 15 s.
+  - Each `touchstart` gets a new id (`Blocked`'s `touch`), and `hintPolicy` keeps showing for that id. A scroll wheel has no such boundary, so it keeps the 400 ms gap (`gapMs`).
+  - A new touch, even right after, counts as a new gesture.
+- **The e2e tests need no Playwright browser.** Like njt's `tmp/swipe-check.mjs`, they run in the system's Chrome (`channel: 'chrome'`), including on GitHub's Ubuntu runners, with `--enable-unsafe-swiftshader` for WebGL without a GPU.
 
-**Demo and checks:**
-- `pnpm demo` (port 4618) serves `demo/`: text, a map in a frame, more text. `?bare` gives MapLibre's cooperative gestures alone, `?region` a live region with `hold(true)`, and `?blank` a background-only style that needs no network.
-- `pnpm touch-check` (`demo/touch-check.mjs`) asserts each case and exits 1 on a failure. All pass, with the hint's opacity read about 80 ms after the last move:
+**Demo and e2e tests:**
+- `pnpm demo` (port 4618) serves `demo/`: text, a map in a frame, more text.
+  - `?bare` gives MapLibre's cooperative gestures alone, `?region` a live region with `hold(true)`, and `?below` the map below the fold.
+  - `?blank` gives a background-only style that needs no network.
+- `pnpm e2e` runs Playwright (`e2e/`, `playwright.config.ts`) with `phone` (Pixel 7) and `desktop` projects. `webServer` starts the demo, or reuses one already running.
+- CI runs it as its own job, and `build-dist` waits for it.
+- All pass. The hint's opacity is read about 80 ms after a swipe's last move, and 400 ms after a single wheel turn:
   - **MapLibre alone (`?bare`):** an up swipe scrolls the page with opacity 1. This is the control.
   - **`focusToZoom`:**
     - up swipes from the middle and near the right edge scroll the page: 0;
@@ -100,7 +109,7 @@ Modules in `src/`, all exported from the package root:
     - after a 200 px page scroll it lets go, and a sideways swipe gives 0; after a reload (`localStorage`), 0 again.
   - **Desktop wheel:** the first gives 1 and the page scrolls; a second within 15 s gives 0; after a click, the wheel zooms the map and the page stays.
   - **`foldCredits`:**
-    - while the map is out of view (`#end`), the credits stay open after 6 s;
+    - while the map is out of view (`?below`), the credits stay open after 6 s;
     - 4 s after it comes into view they're open, and by 6 s they're folded;
     - the (i) reopens them, and they stay open 6 s later;
     - on a fresh page, a tap folds them at once.
@@ -108,7 +117,11 @@ Modules in `src/`, all exported from the package root:
     - sideways and up swipes inside the region move the map, and the page stays;
     - an up swipe on the mask scrolls the page, and the map stays;
     - it stays focused through page scrolls.
-- The touch check isn't in CI. It needs the demo server and a Chrome with WebGL, and headless Linux Chrome's software WebGL is unverified.
+- **Timing in the tests:**
+  - Swipes are 8 moves 30 ms apart, so a held-back hint's 0.3 s fade has finished by the reading.
+  - The 15 s wait runs from the end of the first swipe.
+  - Wheel checks use one turn, since a busy machine can't keep turns 400 ms apart.
+  - `?below` (rather than a `#end` anchor) keeps the map out of view from the start. With the anchor, the IntersectionObserver's first callback could run before the scroll.
 
 [njt-ftz]: https://github.com/hudcostreets/njt/blob/29d6a91/www/src/lib/focusToZoom.ts
 [njt-test]: https://github.com/hudcostreets/njt/blob/29d6a91/www/test/focusToZoom.test.ts

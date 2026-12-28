@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { type Blocked, focusToZoomOptions, hintPolicy, meantForMap } from './focusToZoom'
 
-const drag = (dx: number, dy: number): Blocked => ({ kind: 'touch', dx, dy })
+/** A one-finger drag, `dx`, `dy` from where touch `touch` started */
+const drag = (dx: number, dy: number, touch = 1): Blocked => ({ kind: 'touch', touch, dx, dy })
+const wheel: Blocked = { kind: 'wheel' }
 
 describe('meantForMap', () => {
   it('takes a sideways drag as meant for the map, and one up or down as a page scroll', () => {
-    expect([drag(40, 5), drag(-40, 20), drag(5, 60), drag(30, 25), drag(8, 0), { kind: 'wheel' as const }].map(meantForMap))
+    expect([drag(40, 5), drag(-40, 20), drag(5, 60), drag(30, 25), drag(8, 0), wheel].map(meantForMap))
       .toEqual([true, true, false, false, false, true])
   })
 })
@@ -14,19 +16,25 @@ describe('hintPolicy', () => {
   it('hints for a whole gesture, then not for 15 s', () => {
     const hint = hintPolicy()
     // A page scroll: no hint, and no quiet time after it
-    expect([hint(drag(2, 30), 0), hint(drag(4, 80), 50)]).toEqual([false, false])
+    expect([hint(drag(2, 30, 1), 0), hint(drag(4, 80, 1), 50)]).toEqual([false, false])
     // A sideways drag: the hint, as long as it goes on, even as it turns
-    expect([hint(drag(6, 2), 1000), hint(drag(30, 4), 1050), hint(drag(40, 90), 1300), hint(drag(40, 150), 1600)]).toEqual([false, true, true, true])
+    expect([hint(drag(6, 2, 2), 1000), hint(drag(30, 4, 2), 1050), hint(drag(40, 90, 2), 1300), hint(drag(40, 150, 2), 1600)])
+      .toEqual([false, true, true, true])
     // Then quiet, until 15 s after it showed
-    expect([hint(drag(50, 0), 3000), hint({ kind: 'wheel' }, 16_000), hint(drag(50, 0), 16_100)]).toEqual([false, false, true])
+    expect([hint(drag(50, 0, 3), 3000), hint(wheel, 16_000), hint(drag(50, 0, 4), 16_100)]).toEqual([false, false, true])
   })
 
-  it('takes its timing as options', () => {
+  it('keeps a touch\'s hint through a pause; a new touch, even right after, is a new gesture', () => {
+    const hint = hintPolicy()
+    expect([hint(drag(50, 0, 1), 0), hint(drag(60, 0, 1), 2000), hint(drag(70, 0, 2), 2100)]).toEqual([true, true, false])
+  })
+
+  it("ends a wheel's hint once the wheel pauses for `gapMs`, and takes its timing as options", () => {
     const hint = hintPolicy({ quietMs: 1000, gapMs: 100 })
     // Shown, kept through a pause shorter than `gapMs`, then dropped after a longer one
-    expect([hint(drag(50, 0), 0), hint(drag(0, 90), 90), hint(drag(0, 90), 300)]).toEqual([true, true, false])
+    expect([hint(wheel, 0), hint(wheel, 90), hint(wheel, 300)]).toEqual([true, true, false])
     // Quiet until 1 s after it showed
-    expect([hint(drag(50, 0), 999), hint(drag(50, 0), 1000)]).toEqual([false, true])
+    expect([hint(wheel, 999), hint(drag(50, 0), 1000)]).toEqual([false, true])
   })
 })
 
