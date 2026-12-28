@@ -1,6 +1,6 @@
 {
   "name": "@rdub/deck-map",
-  "version": "0.0.4-dist.06e7c0d",
+  "version": "0.0.5-dist.34b0f20",
   "description": "Shared deck.gl + MapLibre map utilities (touch-pitch gesture, basemap presets, click-to-zoom, folding credits) extracted across runsascoded map projects",
   "type": "module",
   "main": "./index.cjs",

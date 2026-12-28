@@ -219,6 +219,9 @@ declare function useFocusToZoom(map: Map | null, root: RefObject<HTMLElement | n
  * Only MapLibre's compact control folds: one in a map at most 640 px wide, or made with `compact: true`. Until the
  * control is compact (it isn't before the style loads), a fold that's due is retried every second.
  *
+ * If the page hides the (i) button, they stay open, with a console warning. (MapLibre itself folds a compact control's
+ * credits on a drag, though: a page that hides the (i) shouldn't make the control compact.)
+ *
  * MapLibre folds them on a drag already; this adds the timer, zooms, and clicks.
  * @returns A function that stops this; called when the map is removed, too
  */

@@ -259,6 +259,7 @@ function useFocusToZoom(map, root, { free = false, hold = false, quietMs, gapMs,
 }
 
 // src/foldCredits.ts
+var HIDDEN = "foldCredits: the credits' (i) button is hidden, so they stay open (folded, they couldn't be shown again)";
 function foldCredits(map, { afterMs = 5e3 } = {}) {
   let timer;
   const fold = () => {
@@ -268,7 +269,10 @@ function foldCredits(map, { afterMs = 5e3 } = {}) {
       timer = setTimeout(fold, 1e3);
       return;
     }
-    credits.classList.remove("maplibregl-compact-show");
+    const button = credits.querySelector(".maplibregl-ctrl-attrib-button");
+    const reachable = button && (button.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? getComputedStyle(button).display !== "none");
+    if (reachable) credits.classList.remove("maplibregl-compact-show");
+    else console.warn(HIDDEN);
     stop();
   };
   const seen = new IntersectionObserver(([entry]) => {
