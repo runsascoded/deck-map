@@ -1,6 +1,6 @@
 {
   "name": "@rdub/deck-map",
-  "version": "0.0.3-dist.0232e38",
+  "version": "0.0.4-dist.06e7c0d",
   "description": "Shared deck.gl + MapLibre map utilities (touch-pitch gesture, basemap presets, click-to-zoom, folding credits) extracted across runsascoded map projects",
   "type": "module",
   "main": "./index.cjs",
@@ -29,8 +29,8 @@
     "url": "https://github.com/runsascoded/deck-map"
   },
   "peerDependencies": {
-    "react": "^18.0.0 || ^19.0.0",
-    "maplibre-gl": "^4.0.0 || ^5.0.0"
+    "maplibre-gl": "^4.0.0 || ^5.0.0",
+    "react": "^18.0.0 || ^19.0.0"
   },
   "peerDependenciesMeta": {
     "react": {

@@ -130,15 +130,15 @@ function focusToZoomOptions({ desktop = CLICK, mac = desktop, mobile = TAP } = {
 var FOCUS_TO_ZOOM = focusToZoomOptions();
 var meantForMap = (g) => g.kind === "wheel" || abs(g.dx) > 12 && abs(g.dx) > 1.5 * abs(g.dy);
 function hintPolicy({ quietMs = 15e3, gapMs = 400 } = {}) {
-  let hintingUntil = -Infinity;
+  let hinting = null;
   let quietUntil = -Infinity;
   return (g, now) => {
-    if (now < hintingUntil) {
-      hintingUntil = now + gapMs;
+    if (hinting && ("touch" in hinting ? g.kind === "touch" && g.touch === hinting.touch : g.kind === "wheel" && now < hinting.until)) {
+      if (g.kind === "wheel") hinting = { until: now + gapMs };
       return true;
     }
     if (now < quietUntil || !meantForMap(g)) return false;
-    hintingUntil = now + gapMs;
+    hinting = g.kind === "touch" ? { touch: g.touch } : { until: now + gapMs };
     quietUntil = now + quietMs;
     return true;
   };
@@ -201,14 +201,16 @@ function focusToZoom(map, root, onChange, { releasePx = 60, storageKey = "focusT
     if (focused && !held && !document.fullscreenElement && abs(window.scrollY - scrollY) > releasePx) set(false);
   };
   const hint = hintPolicy(timing);
+  let touch = 0;
   let start = null;
   const onTouch = (e) => {
     const [t] = e.touches;
+    touch++;
     start = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null;
   };
   const onBlocked = ({ gestureType, originalEvent }) => {
     const t = "touches" in originalEvent ? originalEvent.touches[0] : void 0;
-    const g = gestureType === "wheel_zoom" ? { kind: "wheel" } : { kind: "touch", dx: t && start ? t.clientX - start.x : 0, dy: t && start ? t.clientY - start.y : 0 };
+    const g = gestureType === "wheel_zoom" ? { kind: "wheel" } : { kind: "touch", touch, dx: t && start ? t.clientX - start.x : 0, dy: t && start ? t.clientY - start.y : 0 };
     quietHint(map, used || !hint(g, performance.now()));
   };
   map.on("cooperativegestureprevented", onBlocked);

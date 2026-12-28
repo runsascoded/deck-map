@@ -138,11 +138,15 @@ declare const FOCUS_TO_ZOOM: {
         'CooperativeGesturesHandler.MobileHelpText': string;
     };
 };
-/** A gesture the map blocked: a scroll wheel's, or a one-finger drag, `dx` and `dy` CSS px from where it started */
+/**
+ * A gesture the map blocked: a scroll wheel's, or a one-finger drag, `dx` and `dy` CSS px from where it started.
+ * `touch` tells touches apart (each `touchstart` gets a new one).
+ */
 type Blocked = {
     kind: 'wheel';
 } | {
     kind: 'touch';
+    touch: number;
     dx: number;
     dy: number;
 };
@@ -155,12 +159,16 @@ declare const meantForMap: (g: Blocked) => boolean;
 type HintTiming = {
     /** After a hint, none for this long (default 15 s) */
     quietMs?: number;
-    /** A hint lasts as long as its gesture: until no gesture has been blocked for this long (default 400 ms) */
+    /**
+     * A scroll wheel's hint lasts as long as its turning: until the wheel has been blocked for none of this long (default
+     * 400 ms). (A touch's lasts until the finger lifts.)
+     */
     gapMs?: number;
 };
 /**
  * Decides, gesture by gesture, whether MapLibre's hint shows: for a gesture `meantForMap`, then not for `quietMs`. Once
- * shown, it stays for the rest of that gesture.
+ * shown, it stays for the rest of that gesture: the same touch, even one paused or turned, or wheel turns less than
+ * `gapMs` apart.
  * @returns Whether to show the hint for a blocked gesture at `now` (ms)
  */
 declare function hintPolicy({ quietMs, gapMs }?: HintTiming): (g: Blocked, now: number) => boolean;
