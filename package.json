@@ -1,7 +1,7 @@
 {
   "name": "@rdub/deck-map",
-  "version": "0.0.2",
-  "description": "Shared deck.gl + MapLibre map utilities (touch-pitch gesture, basemap presets) extracted across runsascoded map projects",
+  "version": "0.0.3",
+  "description": "Shared deck.gl + MapLibre map utilities (touch-pitch gesture, basemap presets, click-to-zoom, folding credits) extracted across runsascoded map projects",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -20,7 +20,10 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "test": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p demo",
+    "demo": "vite demo",
+    "clean": "rm -rf node_modules/.vite dist",
+    "touch-check": "node demo/touch-check.mjs"
   },
   "keywords": [
     "deck.gl",
@@ -39,16 +42,23 @@
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
+    "maplibre-gl": "^5.24.2",
+    "playwright-core": "^1.66.1",
     "react": "^19.0.0",
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
+    "vite": "^8.4.6",
     "vitest": "^4.0.18"
   },
   "peerDependencies": {
-    "react": "^18.0.0 || ^19.0.0"
+    "react": "^18.0.0 || ^19.0.0",
+    "maplibre-gl": "^4.0.0 || ^5.0.0"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "maplibre-gl": {
       "optional": true
     }
   }

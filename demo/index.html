@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>@rdub/deck-map: map gestures</title>
+  <link rel="icon" href="/favicon.svg" />
+  <link rel="stylesheet" href="./demo.css" />
+</head>
+<body>
+  <main>
+    <h1>Map gestures</h1>
+    <p>Scrolling passes over the map below and moves the page, until you click or tap the map. Then the map takes the scroll wheel, and one finger moves it, until you press somewhere else or scroll the page on.</p>
+    <p>MapLibre's hint ("Tap the map to move it with one finger") shows only for a drag that's mostly sideways, which can't be a page scroll. It shows for the rest of that drag, then not again for 15 seconds, and never once you've used the map.</p>
+    <p>The credits fold into their (i) five seconds after the map comes into view, or as soon as you move or click the map.</p>
+    <p class="links">
+      <a href="?">Default</a> ·
+      <a href="?bare">MapLibre's own hint</a> ·
+      <a href="?region">A live region</a>
+    </p>
+    <div id="frame" class="frame">
+      <div id="map" class="map"></div>
+      <div class="state">focused</div>
+    </div>
+    <p><button id="region" type="button">Frame a region</button> Only the region takes gestures, and one finger moves the map there; swipe outside it to scroll the page.</p>
+    <p>More page, to scroll on.</p>
+    <div class="spacer"></div>
+    <p id="end">The end.</p>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

@@ -65,6 +65,51 @@ MapLibre users that could adopt this: njt, hbt, crashes, ctbk (HCCS), plus jc-ta
   - njt and hbt pin a deck-map dist by SHA and delete their copies, with behavior unchanged.
   - Message njt's session (`njt`) with the SHA when a dist is out.
 
+## Implementation (deck-map `0.0.3`)
+
+**Status:** done here; adoption in njt and hbt is up to their sessions.
+
+Modules in `src/`, all exported from the package root:
+- **`focusToZoom.ts`**: `focusToZoom(map, root, onChange, { quietMs, gapMs, releasePx, storageKey })` returns `{ stop, hold }`, plus `hintPolicy`, `meantForMap`, `focusToZoomOptions({ desktop, mac = desktop, mobile })` and `FOCUS_TO_ZOOM` (the default options as a single object, so react-map-gl gets the same props every render). It stops itself on the map's `remove`, as `foldCredits` does.
+- **`useFocusToZoom.ts`**: `useFocusToZoom(map, root, { free, hold, ...timing })` returns `focused`. `free` is hbt's flag (gestures on in a CSS fullscreen, with no focus shown), and `hold` maps to `focusToZoom`'s `hold`.
+- **`foldCredits.ts`**: `foldCredits(map, { afterMs })` returns `stop`.
+- **`liveRegion.ts`**: `liveRegion(map, rect, { className, background })` returns `{ set, stop }`, and the pure `outside(rect)` gives its `clip-path`.
+
+**Decisions and changes:**
+- **Styles are inline; there's no stylesheet.** On each `cooperativegestureprevented`, `focusToZoom` finds `.maplibregl-cooperative-gesture-screen`, which MapLibre rebuilds on every `enable()`. It sets `opacity: 0` and `transition: opacity .3s`, both `!important`, to hold the hint back, and removes them to let it show.
+- **Bug fixed, which njt's `.hint-quiet` rule has too: a hint lingered over the next page scroll.**
+  - After a hint, MapLibre fades its screen out with `transition: opacity 1s ease 1s`.
+  - A new transition toward the value a running one is already heading for (0) leaves the running one alone, so the 0.3 s quiet fade never started. A gesture within about 2 s of a hint therefore still showed it, at full opacity for up to 1 s.
+  - Going quiet now reads the current opacity, pins it with `transition: none` and flushes styles, then fades to 0 from there.
+  - The touch check caught it: a second sideways swipe 0.5 s after the first read opacity 0.97.
+- **Bug fixed in `foldCredits`: a stale timer.** In njt, a click before the control went compact started a retry timer beside the 5 s one. The untracked 5 s timer then fired after `stop()` and kept retrying, folding the credits again whenever the (i) reopened them. Now every `fold()` clears the pending timer first, and it ends once the control is compact (`.maplibregl-compact`), folded or not.
+- **`liveRegion` uses one element, not four bands.** The demo showed light seams where the bands met, because semi-transparent boxes at fractional positions don't always snap to the same device pixel. Now one mask (`inset: 0`, `touch-action: pan-y`) has an even-odd `clip-path: path(...)` hole. Clip paths limit hit-testing as well as painting, so touches and wheel turns inside the hole reach the map.
+  - The mask is a child of the map's container and a sibling of `.maplibregl-canvas-container`, where MapLibre listens, at `z-index: 1`: over the canvas, under the controls.
+- **The touch check needs no Playwright browser.** Like njt's `tmp/swipe-check.mjs`, it uses `playwright-core` with `channel: 'chrome'`.
+
+**Demo and checks:**
+- `pnpm demo` (port 4618) serves `demo/`: text, a map in a frame, more text. `?bare` gives MapLibre's cooperative gestures alone, `?region` a live region with `hold(true)`, and `?blank` a background-only style that needs no network.
+- `pnpm touch-check` (`demo/touch-check.mjs`) asserts each case and exits 1 on a failure. All pass, with the hint's opacity read about 80 ms after the last move:
+  - **MapLibre alone (`?bare`):** an up swipe scrolls the page with opacity 1. This is the control.
+  - **`focusToZoom`:**
+    - up swipes from the middle and near the right edge scroll the page: 0;
+    - a sideways swipe: 1, and the map stays;
+    - a second within 15 s: 0;
+    - one after 15 s: 1;
+    - after a tap, the map is focused and one finger pans it, with no hint screen;
+    - after a 200 px page scroll it lets go, and a sideways swipe gives 0; after a reload (`localStorage`), 0 again.
+  - **Desktop wheel:** the first gives 1 and the page scrolls; a second within 15 s gives 0; after a click, the wheel zooms the map and the page stays.
+  - **`foldCredits`:**
+    - while the map is out of view (`#end`), the credits stay open after 6 s;
+    - 4 s after it comes into view they're open, and by 6 s they're folded;
+    - the (i) reopens them, and they stay open 6 s later;
+    - on a fresh page, a tap folds them at once.
+  - **`liveRegion` + `hold(true)`:**
+    - sideways and up swipes inside the region move the map, and the page stays;
+    - an up swipe on the mask scrolls the page, and the map stays;
+    - it stays focused through page scrolls.
+- The touch check isn't in CI. It needs the demo server and a Chrome with WebGL, and headless Linux Chrome's software WebGL is unverified.
+
 [njt-ftz]: https://github.com/hudcostreets/njt/blob/29d6a91/www/src/lib/focusToZoom.ts
 [njt-test]: https://github.com/hudcostreets/njt/blob/29d6a91/www/test/focusToZoom.test.ts
 [njt-hint]: https://github.com/hudcostreets/njt/commit/29d6a91
